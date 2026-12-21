@@ -1,0 +1,160 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// 1. Bảng users
+model User {
+  id           Int      @id @default(autoincrement())
+  fullName     String   @map("full_name") @db.VarChar(100)
+  email        String   @unique @db.VarChar(150)
+  passwordHash String   @map("password_hash") @db.VarChar(255)
+  phone        String?  @unique @db.VarChar(15)
+  role         String   @db.VarChar(20) // CHECK IN ('Admin', 'PT', 'Member')
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  ptProfile        PtProfile?
+  memberships      Membership[]
+  verifiedCheckIns CheckIn[]    @relation("VerifiedByUser")
+
+  @@map("users")
+}
+
+// 2. Bảng pt_profiles
+model PtProfile {
+  id              Int     @id @default(autoincrement())
+  userId          Int     @unique @map("user_id")
+  specialty       String  @db.VarChar(100)
+  experienceYears Int     @default(0) @map("experience_years")
+  bio             String? @db.Text
+  isActive        Boolean @default(true) @map("is_active")
+
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  gymClasses GymClass[]
+  ptBookings PtBooking[]
+
+  @@map("pt_profiles")
+}
+
+// 3. Bảng packages
+model Package {
+  id            Int     @id @default(autoincrement())
+  name          String  @unique @db.VarChar(100)
+  packageType   String  @map("package_type") @db.VarChar(20) // CHECK IN ('Monthly', 'Session', 'PT_1on1')
+  durationDays  Int     @map("duration_days")
+  totalSessions Int?    @map("total_sessions")
+  price         Decimal @db.Decimal(12, 2)
+  isActive      Boolean @default(true) @map("is_active")
+
+  memberships Membership[]
+
+  @@map("packages")
+}
+
+// 4. Bảng memberships
+model Membership {
+  id           Int      @id @default(autoincrement())
+  userId       Int      @map("user_id")
+  packageId    Int      @map("package_id")
+  startDate    DateTime @default(dbgenerated("CURRENT_DATE")) @map("start_date") @db.Date
+  endDate      DateTime @map("end_date") @db.Date
+  sessionsLeft Int?     @map("sessions_left")
+  status       String   @default("Pending") @db.VarChar(20) // CHECK IN ('Pending', 'Active', 'Expired', 'Cancelled')
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user               User                @relation(fields: [userId], references: [id], onDelete: Restrict)
+  package            Package             @relation(fields: [packageId], references: [id], onDelete: Restrict)
+  payments           Payment[]
+  classRegistrations ClassRegistration[]
+  ptBookings         PtBooking[]
+  checkIns           CheckIn[]
+
+  @@index([userId, status], map: "idx_memberships_user_status")
+  @@map("memberships")
+}
+
+// 5. Bảng payments
+model Payment {
+  id            Int      @id @default(autoincrement())
+  membershipId  Int      @map("membership_id")
+  amount        Decimal  @db.Decimal(12, 2)
+  paymentMethod String   @map("payment_method") @db.VarChar(30) // CHECK IN ('Cash', 'BankTransfer', 'Card', 'EWallet')
+  status        String   @default("Pending") @db.VarChar(20)    // CHECK IN ('Pending', 'Paid', 'Failed', 'Refunded')
+  paidAt        DateTime @default(now()) @map("paid_at") @db.Timestamptz(6)
+
+  membership Membership @relation(fields: [membershipId], references: [id], onDelete: Restrict)
+
+  @@map("payments")
+}
+
+// 6. Bảng gym_classes
+model GymClass {
+  id           Int      @id @default(autoincrement())
+  className    String   @map("class_name") @db.VarChar(100)
+  instructorId Int      @map("instructor_id")
+  maxCapacity  Int      @map("max_capacity")
+  startTime    DateTime @map("start_time") @db.Timestamptz(6)
+  endTime      DateTime @map("end_time") @db.Timestamptz(6)
+  status       String   @default("Scheduled") @db.VarChar(20) // CHECK IN ('Scheduled', 'Completed', 'Cancelled')
+
+  instructor         PtProfile           @relation(fields: [instructorId], references: [id], onDelete: Restrict)
+  classRegistrations ClassRegistration[]
+
+  @@map("gym_classes")
+}
+
+// 7. Bảng class_registrations
+model ClassRegistration {
+  id           Int      @id @default(autoincrement())
+  classId      Int      @map("class_id")
+  membershipId Int      @map("membership_id")
+  status       String   @default("Confirmed") @db.VarChar(20) // CHECK IN ('Confirmed', 'Cancelled', 'Attended')
+  registeredAt DateTime @default(now()) @map("registered_at") @db.Timestamptz(6)
+
+  gymClass   GymClass   @relation(fields: [classId], references: [id], onDelete: Cascade)
+  membership Membership @relation(fields: [membershipId], references: [id], onDelete: Restrict)
+  checkIn    CheckIn?
+
+  @@unique([classId, membershipId], map: "uq_class_membership")
+  @@index([classId, status], map: "idx_class_registrations_class_status")
+  @@map("class_registrations")
+}
+
+// 8. Bảng pt_bookings
+model PtBooking {
+  id           Int      @id @default(autoincrement())
+  membershipId Int      @map("membership_id")
+  ptId         Int      @map("pt_id")
+  startTime    DateTime @map("start_time") @db.Timestamptz(6)
+  endTime      DateTime @map("end_time") @db.Timestamptz(6)
+  status       String   @default("Confirmed") @db.VarChar(20) // CHECK IN ('Pending', 'Confirmed', 'Cancelled', 'Completed')
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  membership Membership @relation(fields: [membershipId], references: [id], onDelete: Restrict)
+  pt         PtProfile  @relation(fields: [ptId], references: [id], onDelete: Restrict)
+  checkIn    CheckIn?
+
+  @@map("pt_bookings")
+}
+
+// 9. Bảng check_ins
+model CheckIn {
+  id                  Int       @id @default(autoincrement())
+  membershipId        Int       @map("membership_id")
+  ptBookingId         Int?      @unique @map("pt_booking_id")
+  classRegistrationId Int?      @unique @map("class_registration_id")
+  verifiedBy          Int?      @map("verified_by")
+  checkInTime         DateTime  @default(now()) @map("check_in_time") @db.Timestamptz(6)
+  checkOutTime        DateTime? @map("check_out_time") @db.Timestamptz(6)
+
+  membership        Membership         @relation(fields: [membershipId], references: [id], onDelete: Restrict)
+  ptBooking         PtBooking?         @relation(fields: [ptBookingId], references: [id], onDelete: SetNull)
+  classRegistration ClassRegistration? @relation(fields: [classRegistrationId], references: [id], onDelete: SetNull)
+  verifier          User?              @relation("VerifiedByUser", fields: [verifiedBy], references: [id], onDelete: SetNull)
+
+  @@map("check_ins")
+}

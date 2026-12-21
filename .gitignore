@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+
+# Environment variables (khong day mat khau DB & JWT len Git)
+.env
+.env.*
+!.env.example
+
+# Office temp lock files
+~$*.docx
+~$*.xlsx
+
+# Build outputs
+dist/
+build/
+.vite/
+
+# Logs & OS junk
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# IDE / Editors
+.vscode/*
+!.vscode/extensions.json
+.idea/
