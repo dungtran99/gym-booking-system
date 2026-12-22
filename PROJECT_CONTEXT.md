@@ -1,8 +1,5 @@
 # PROJECT CONTEXT — Hệ thống Quản lý và Đặt lịch Phòng Gym (Gym & Fitness Booking System)
 
-> **Hướng dẫn cho AI Agent (Google Antigravity):**
-> Hãy đọc kỹ file này trước khi đề xuất, sửa code hoặc chạy lệnh terminal. Mọi quyết định về kiến trúc CSDL, phiên bản thư viện, quy ước đặt tên và tiến độ hiện tại đều đã được chốt ở đây. Giao tiếp với người dùng bằng **tiếng Việt**, gọi người dùng là **anh Dũng**, phân tích rõ ràng, thực chiến và đúng trọng tâm môn Đồ án Cơ sở dữ liệu.
-
 ---
 
 ## 1. Thông tin chung & Bối cảnh dự án
@@ -18,15 +15,16 @@
 
 ## 2. Công nghệ đã chốt (Tech Stack)
 
-| Tầng | Công nghệ | Lưu ý kỹ thuật bắt buộc |
-| :--- | :--- | :--- |
-| **Database (Trọng tâm)** | **PostgreSQL 19** (`btree_gist`) | 9 bảng chuẩn 3NF, tên bảng & cột **100% `snake_case` viết thường**. Dùng `TIMESTAMPTZ` (múi giờ `Asia/Ho_Chi_Minh`) và `NUMERIC(12,2)` cho tiền tệ. |
-| **Backend** | **Node.js + ExpressJS + TypeScript** | Dùng **Prisma ORM v6** (`prisma@6`, `@prisma/client@6`) cho Schema/CRUD kết hợp **Raw SQL** (`$queryRaw`, Custom SQL Migration) cho `FOR UPDATE`, `Exclusion Constraint`, `Trigger`, `Function`, `View`. |
-| **Xác thực & Bảo mật** | **JWT + Bcrypt + dotenv** | Phân quyền RBAC 3 cấp: `Admin`, `PT`, `Member`. |
-| **Frontend** | **ReactJS (Vite) + TypeScript + TailwindCSS** | Dùng **FullCalendar** cho lịch đặt PT/Lớp nhóm và **Recharts / Chart.js** cho Admin Dashboard. |
-| **Kiểm thử tải** | **Node.js Concurrency Script / k6** | Bắn đồng thời 30–50 request vào 1 slot PT / 1 chỗ cuối lớp nhóm để chứng minh không bị Race Condition. |
+| Tầng                     | Công nghệ                                     | Lưu ý kỹ thuật bắt buộc                                                                                                                                                                                  |
+| :----------------------- | :-------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Database (Trọng tâm)** | **PostgreSQL 19** (`btree_gist`)              | 9 bảng chuẩn 3NF, tên bảng & cột **100% `snake_case` viết thường**. Dùng `TIMESTAMPTZ` (múi giờ `Asia/Ho_Chi_Minh`) và `NUMERIC(12,2)` cho tiền tệ.                                                      |
+| **Backend**              | **Node.js + ExpressJS + TypeScript**          | Dùng **Prisma ORM v6** (`prisma@6`, `@prisma/client@6`) cho Schema/CRUD kết hợp **Raw SQL** (`$queryRaw`, Custom SQL Migration) cho `FOR UPDATE`, `Exclusion Constraint`, `Trigger`, `Function`, `View`. |
+| **Xác thực & Bảo mật**   | **JWT + Bcrypt + dotenv**                     | Phân quyền RBAC 3 cấp: `Admin`, `PT`, `Member`.                                                                                                                                                          |
+| **Frontend**             | **ReactJS (Vite) + TypeScript + TailwindCSS** | Dùng **FullCalendar** cho lịch đặt PT/Lớp nhóm và **Recharts / Chart.js** cho Admin Dashboard.                                                                                                           |
+| **Kiểm thử tải**         | **Node.js Concurrency Script / k6**           | Bắn đồng thời 30–50 request vào 1 slot PT / 1 chỗ cuối lớp nhóm để chứng minh không bị Race Condition.                                                                                                   |
 
 > **QUY TẮC QUAN TRỌNG VỀ PRISMA:**
+>
 > - Giữ nguyên **Prisma v6** (KHÔNG nâng cấp lên Prisma 7/8).
 > - Đang dùng `backend/prisma.config.ts` kết hợp `import "dotenv/config";` (cài gói `dotenv`) để nạp biến môi trường từ `backend/.env`.
 > - Tên database cho ứng dụng Backend là **`gym_booking_app`** (database `gym_booking_db` dùng riêng để chạy 4 file SQL thuần & benchmark 45.000 dòng trên pgAdmin 4).
@@ -72,17 +70,19 @@ Mỗi thành viên chịu trách nhiệm trọn gói: **CSDL chuyên sâu + API 
 ## 4. Thiết kế CSDL chuẩn 3NF (9 bảng & Lõi PostgreSQL)
 
 ### 4.1. Danh sách 9 bảng (`snake_case`)
+
 1. `users(id, full_name, email[UK], password_hash, phone[UK], role[Admin|PT|Member], created_at)`
 2. `pt_profiles(id, user_id[FK->users, UK], specialty, experience_years, bio, is_active)`
 3. `packages(id, name[UK], package_type[Monthly|Session|PT_1on1], duration_days, total_sessions, price, is_active)`
 4. `memberships(id, user_id[FK], package_id[FK], start_date, end_date, sessions_left, status[Pending|Active|Expired|Cancelled], created_at)`
-5. `payments(id, membership_id[FK], amount, payment_method[Cash|BankTransfer|Card|EWallet], status[Pending|Paid|Failed|Refunded], paid_at)` — *Lưu snapshot `amount` tại thời điểm mua để không sai doanh thu khi đổi giá gói.*
+5. `payments(id, membership_id[FK], amount, payment_method[Cash|BankTransfer|Card|EWallet], status[Pending|Paid|Failed|Refunded], paid_at)` — _Lưu snapshot `amount` tại thời điểm mua để không sai doanh thu khi đổi giá gói._
 6. `gym_classes(id, class_name, instructor_id[FK->pt_profiles], max_capacity, start_time, end_time, status[Scheduled|Completed|Cancelled])`
 7. `class_registrations(id, class_id[FK], membership_id[FK], status[Confirmed|Cancelled|Attended], registered_at)` — `UNIQUE(class_id, membership_id)`
 8. `pt_bookings(id, membership_id[FK], pt_id[FK->pt_profiles], start_time, end_time, status[Pending|Confirmed|Cancelled|Completed], created_at)`
 9. `check_ins(id, membership_id[FK], pt_booking_id[FK, UK], class_registration_id[FK, UK], verified_by[FK->users], check_in_time, check_out_time)` — `CHECK(NOT (pt_booking_id IS NOT NULL AND class_registration_id IS NOT NULL))`
 
 ### 4.2. Các đối tượng PostgreSQL nâng cao đã thiết kế
+
 - **Extension:** `btree_gist`
 - **2 Exclusion Constraints (dùng khoảng nửa mở `tstzrange(start_time, end_time, '[)') WITH &&`):**
   - `no_overlapping_pt_bookings` trên `pt_bookings` (`WHERE status IN ('Pending', 'Confirmed')`)
@@ -105,27 +105,55 @@ Mỗi thành viên chịu trách nhiệm trọn gói: **CSDL chuyên sâu + API 
 
 ```text
 gym-booking-system/
-├── .gitignore                              # Đã có
-├── README.md                               # Đã có
+├── .gitattributes                          # Chuẩn hóa LF/CRLF và file binary (.dump, .docx)
+├── .gitignore                              # Đã chặn .env, node_modules/, dist/, file tạm Office
+├── README.md                               # Hướng dẫn cài đặt, demo, stress test & backup
 ├── PROJECT_CONTEXT.md                      # File bộ nhớ này
 ├── database/
-│   ├── backup/.gitkeep                     # Chờ Tài backup pg_dump (GĐ 4)
+│   ├── backup/
+│   │   ├── README.md                       # Hướng dẫn pg_dump & pg_restore
+│   │   ├── gym_booking_app_backup.sql      # Bản backup SQL thuần (UTF-8)
+│   │   └── gym_booking_app.dump            # Bản backup nén custom format
 │   ├── 01_gym_booking_init.sql             # ĐÃ CÓ — Tạo 9 bảng + lõi PG + data mẫu
 │   ├── 02_gym_booking_test_and_demo.sql    # ĐÃ CÓ — 8 bài test (gồm test khóa 2 tab)
 │   ├── 03_gym_booking_seed_10k.sql         # ĐÃ CÓ — Sinh 45.000+ dòng benchmark
 │   └── 04_gym_booking_benchmark.sql        # ĐÃ CÓ — Đo EXPLAIN (ANALYZE, BUFFERS)
 ├── backend/
-│   ├── node_modules/                       # Đã cài prisma@6, @prisma/client@6
-│   ├── package.json & package-lock.json    # Đã có
-│   ├── .env                                # Đã sửa DATABASE_URL với user postgres
-│   ├── prisma.config.ts                    # Đang có (cần cài dotenv + import "dotenv/config")
-│   └── prisma/
-│       └── schema.prisma                   # Đã dán lược đồ 9 bảng
-├── frontend/.gitkeep                       # Chưa khởi tạo Vite + React
-├── stress-test/.gitkeep                    # Chưa viết (GĐ 4)
+│   ├── node_modules/                       # prisma@6, @prisma/client@6, express@4, zod, ...
+│   ├── package.json & package-lock.json    # Có scripts dev, typecheck, build, seed:reset, stress:*
+│   ├── tsconfig.json                       # Chuẩn TypeScript cho Express
+│   ├── .env & .env.example                 # DATABASE_URL, PORT, JWT_SECRET, FRONTEND_URL
+│   ├── prisma.config.ts                    # Đã import "dotenv/config"
+│   ├── prisma/
+│   │   ├── schema.prisma                   # Lược đồ 9 bảng 3NF
+│   │   ├── seed.ts                         # Seed 1 Admin, 4 PT, 30 Member, 58 thanh toán (6 tháng)
+│   │   └── migrations/                     # 2 Migrations: init_tables & add_pg_advanced
+│   └── src/
+│       ├── index.ts                        # Entry point Express (port 5000) + /api/health
+│       ├── config/prisma.ts                # Singleton PrismaClient
+│       ├── utils/app-error.ts              # Class AppError
+│       ├── middlewares/                    # auth.middleware.ts, error.middleware.ts
+│       └── modules/                        # Hoàn thiện đủ 6/6 phân hệ (routes/controller/service)
+├── frontend/
+│   ├── .env & .env.example                 # VITE_API_URL
+│   ├── package.json & tsconfig.json & vite.config.ts & index.html
+│   └── src/
+│       ├── App.tsx & main.tsx & index.css
+│       ├── types/auth.ts
+│       ├── utils/labels.ts                 # Ánh xạ tiếng Việt dùng chung cho 7 nhóm trạng thái
+│       ├── services/api.ts                 # Axios instance + Bearer JWT + getApiErrorMessage
+│       ├── contexts/AuthContext.tsx        # login, register, logout, /auth/me
+│       ├── components/                     # MainLayout.tsx, ProtectedRoute.tsx
+│       └── pages/                          # Hoàn thiện đủ 7 trang (gồm FullCalendar v7 & Recharts)
+├── stress-test/
+│   ├── README.md                           # Hướng dẫn chạy stress test đồng thời
+│   ├── test-pt-double-booking.ts           # 27 req đồng thời vào 1 slot PT -> 1 (201) / 26 (409)
+│   └── test-class-overbooking.ts           # 27 req tranh 1 chỗ cuối -> 1 (201) / 26 (409)
 └── docs/
     ├── diagrams/                           # Chứa ảnh ERD, Use Case, Kiến trúc
-    └── De_cuong_Do_an_CSDL_Nhom_11.docx    # Đã có
+    ├── De_cuong_Do_an_CSDL_Nhom_11.docx    # Đề cương nhóm 11
+    ├── postman_collection.json             # Postman Collection v2.1 đủ 7 nhóm API
+    └── test_cases.csv                      # 20 test case (UTF-8 BOM mở trực tiếp bằng Excel)
 ```
 
 ---
@@ -133,31 +161,25 @@ gym-booking-system/
 ## 6. Trạng thái hiện tại & Các bước làm tiếp theo (Exact Next Steps)
 
 ### Đã hoàn thành
-- [x] GĐ 1: Chốt đề cương 9 bảng 3NF, Use Case chuẩn UML, phân công 5 người.
-- [x] GĐ 2: Hoàn thiện 4 file SQL thuần (`01` → `04`) và file SQL cho Prisma Custom Migration 2 (`prisma_custom_migration_pg_advanced.sql`).
-- [x] Dựng cây thư mục Monorepo trên máy; cài xong `prisma@6` và `@prisma/client@6` trong `backend/`; dán `schema.prisma` và cấu hình `.env`.
 
-### Đang dừng tại đây — Việc cần làm NGAY (Mở đầu GĐ 3)
-1. **Hoàn tất Prisma + 2 Migrations trong `backend/`:**
-   - Cài `dotenv` (`npm install dotenv`), thêm `import "dotenv/config";` vào dòng 1 của `backend/prisma.config.ts`.
-   - Tạo `backend/.env.example` và xóa file `backend/.gitignore` bị trùng với file gốc.
-   - Chạy Migration 1: `npx prisma migrate dev --name init_tables`.
-   - Tạo Migration 2 rỗng: `npx prisma migrate dev --name add_pg_advanced --create-only`, dán toàn bộ SQL nâng cao (`btree_gist`, `CHECK`, `Exclusion Constraint`, 3 Partial Indexes, 5 Triggers, `fn_register_gym_class`, 4 SQL Views) vào file `migration.sql` vừa sinh, rồi chạy `npx prisma migrate dev`.
-2. **Dựng khung Backend (Express + TypeScript):**
-   - Cài các gói: `express`, `cors`, `bcryptjs`, `jsonwebtoken`, `zod` và devDeps: `typescript`, `tsx`, `@types/node`, `@types/express`, `@types/cors`, `@types/bcryptjs`, `@types/jsonwebtoken`.
-   - Tạo `tsconfig.json`, cập nhật scripts trong `package.json` (`"dev": "tsx watch src/index.ts"`).
-   - Tạo cấu trúc `src/index.ts`, `src/config/prisma.ts`, `src/middlewares/auth.middleware.ts`, `src/middlewares/error.middleware.ts`.
-   - **Yêu cầu cho `error.middleware.ts`:** Phải bắt được lỗi từ PostgreSQL trả qua Prisma (`PrismaClientKnownRequestError` và lỗi Raw SQL) để trả mã HTTP chuẩn & thông báo tiếng Việt dễ hiểu:
-     - PostgreSQL `23P01` (Exclusion violation — trùng khung giờ PT/lớp) → `409 Conflict`
-     - PostgreSQL `23505` / Prisma `P2002` (Unique violation — trùng email, trùng đăng ký lớp) → `409 Conflict`
-     - PostgreSQL `23514` (Check violation) & `P0001` (`RAISE EXCEPTION` từ Trigger/Function như hết chỗ, thẻ hết hạn, sai role PT) → `400 Bad Request` hoặc `409 Conflict`
-     - PostgreSQL `23503` / Prisma `P2003` (Foreign key violation) → `400 Bad Request`
-   - Tạo sẵn 6 thư mục rỗng/skeleton trong `src/modules/` cho 5 thành viên (`auth-users`, `check-ins`, `packages-memberships`, `gym-classes`, `pt-bookings`, `admin-stats`), mỗi module theo chuẩn 3 file: `*.routes.ts`, `*.controller.ts`, `*.service.ts`.
-   - Viết trước API mẫu hoàn chỉnh cho module trọng tâm **`pt-bookings`** (có `prisma.$transaction` + `SELECT ... FOR UPDATE`) và **`gym-classes`** (gọi `SELECT fn_register_gym_class($1, $2)`).
-3. **Dựng khung Frontend (ReactJS Vite + TS + TailwindCSS):**
-   - Khởi tạo trong `frontend/` bằng Vite React-TS, cấu hình TailwindCSS, React Router, Axios instance tự gắn JWT Bearer token.
-4. **Đẩy nhánh `main` và `dev` lên GitHub** để cả 5 thành viên bắt đầu tách nhánh `feat/<ten>-<chuc-nang>` code song song.
-5. **GĐ 4 (Sau khi hoàn thiện API):** Viết 2 script Stress Test trong `stress-test/` (`test-pt-double-booking.ts` và `test-class-overbooking.ts`), viết `docs/test_cases.xlsx`, thực hành `pg_dump` backup vào `database/backup/`.
+- [x] GĐ 1: Chốt đề cương 9 bảng 3NF, Use Case chuẩn UML, phân công 5 người.
+- [x] GĐ 2: Hoàn thiện & tinh chỉnh 4 file SQL thuần (`01` → `04`) cho `gym_booking_db`, chạy thành công 2 Prisma Migrations (`init_tables`, `add_pg_advanced`) trên `gym_booking_app`.
+- [x] GĐ 3 (100% Backend + Frontend):
+  - Dựng lõi Backend (Express v4 + TS + Prisma v6 + JWT/RBAC + `error.middleware.ts` map chuẩn `23P01`, `23505`, `P0001`, `23514`, `23503`).
+  - Hoàn thiện cả **6/6 phân hệ API**: `auth-users`, `packages-memberships`, `pt-bookings`, `gym-classes`, `check-ins`, `admin-stats`.
+  - Hoàn thiện cả **7/7 trang Frontend**: Login/Register, Dashboard, PT Bookings (**FullCalendar v7**), Gym Classes (đăng ký/hủy/xem học viên/tạo lớp), Packages & Memberships (3 tab + ACID purchase), Check-ins (3 mode + check-out), Admin Stats (**Recharts** 6 tháng doanh thu + Top PT + Quản trị User/PT).
+  - Áp dụng tầng ánh xạ nhãn tiếng Việt dùng chung (`frontend/src/utils/labels.ts`), giữ nguyên mã chuẩn tiếng Anh trong CSDL.
+- [x] GĐ 4 (Phần kỹ thuật):
+  - Mở rộng `backend/prisma/seed.ts` (hỗ trợ `npm run seed:reset`: 1 Admin, 4 PT, 30 Member, 58 thanh toán 6 tháng, 10 lớp, 14 lịch PT, 6 check-in).
+  - Viết & chạy PASS 100% cả 2 script kiểm thử tải đồng thời (`stress:pt`: 1/26/0 trong 427 ms; `stress:class`: 1/26/0 trong 261 ms).
+  - Sao lưu thực tế `gym_booking_app` bằng `pg_dump` (`.sql` & `.dump`) trong `database/backup/` kèm hướng dẫn `pg_restore`.
+  - Hoàn thiện `docs/postman_collection.json`, `docs/test_cases.csv`, `.gitattributes`, và cập nhật đồng bộ `README.md`.
+
+### Phần việc hoàn thiện hồ sơ nộp & bảo vệ cuối kỳ (không còn nợ code lõi)
+
+1. Bổ sung ảnh sơ đồ nét (ERD 9 bảng 3NF, Use Case, Sequence Diagram) vào `docs/diagrams/`.
+2. Chạy [04_gym_booking_benchmark.sql](file:///d:/DoAnCSDL/gym-booking-system/database/04_gym_booking_benchmark.sql) trên `gym_booking_db` để chụp ảnh kết quả `EXPLAIN (ANALYZE, BUFFERS)` đưa vào Báo cáo Word & Slide thuyết trình.
+3. Chốt `git add .` & `git commit`, rồi đẩy lên GitHub (`main` & `dev`) khi nhóm sẵn sàng.
 
 ---
 

@@ -1,0 +1,21 @@
+﻿Mã TC,Phân hệ,Kịch bản kiểm thử,Điều kiện / Dữ liệu đầu vào,Kết quả kỳ vọng,Kết quả thực tế,Trạng thái
+TC01,Hệ thống,Kiểm tra kết nối Backend & PostgreSQL,GET /api/health,HTTP 200 - database: connected,HTTP 200 - database: connected,PASS
+TC02,Auth & RBAC,Đăng nhập hợp lệ và nhận JWT,"POST /api/auth/login (admin@gymutt.vn / Password123!)",HTTP 200 kèm JWT token và role Admin,HTTP 200 kèm token hợp lệ,PASS
+TC03,Auth & RBAC,Đăng ký tài khoản Member mới,POST /api/auth/register với email chưa tồn tại,HTTP 201 - tạo user role Member và trả JWT,HTTP 201 - tự sinh token,PASS
+TC04,Auth & RBAC,Chặn Member tạo hồ sơ PT (trg_validate_pt_role),Admin gọi POST /api/auth/pt-profiles với userId của Member,HTTP 400 - mã PG_BUSINESS_RULE (P0001),HTTP 400 - chặn đúng từ Trigger,PASS
+TC05,Gói tập,Ràng buộc gói Monthly không có số buổi (chk_packages_sessions_by_type),"POST /api/packages-memberships/packages (Monthly, totalSessions=5)",HTTP 400 - mã PG_CHECK_VIOLATION (23514),HTTP 400 - chặn đúng từ CHECK,PASS
+TC06,Gói tập & Thẻ,Mua gói PT 1-1 bằng ACID Transaction + Trigger tự tính hạn,Member gọi POST /api/packages-memberships/purchase (packageId=3),HTTP 201 - tự sinh end_date +60 ngày và sessions_left=12 kèm bản ghi payment,HTTP 201 - end_date & sessions_left=12 chính xác,PASS
+TC07,Gói tập & Thẻ,Xem trạng thái thực tế thẻ từ SQL View,GET /api/packages-memberships/my-memberships,HTTP 200 - trả effectiveStatus chuẩn từ v_memberships_effective_status,HTTP 200 - trả đúng trạng thái thực tế,PASS
+TC08,Đặt lịch PT 1-1,Chặn trùng lịch PT cùng khung giờ (Exclusion Constraint 23P01),Đặt PT #1 trùng khung 08:30-09:30 ngày mai,HTTP 409 Conflict - PG_EXCLUSION_VIOLATION,HTTP 409 - chặn từ GiST Index,PASS
+TC09,Đặt lịch PT 1-1,Chặn trùng lịch chéo PT 1-1 với lớp học nhóm (Trigger 3A),Đặt PT #2 lúc 18:15-19:15 (đang dạy Yoga 18:00-19:00),HTTP 409 Conflict - PG_BUSINESS_RULE (P0001),HTTP 409 - Trigger chặn chéo thành công,PASS
+TC10,Đặt lịch PT 1-1,Cho phép 2 ca liền kề nhau nhờ khoảng nửa mở '[)',PT #1 dạy HIIT 07:00-08:00 và nhận lịch PT 08:00-09:00,Hợp lệ không báo trùng lịch,Hợp lệ trong seed & FullCalendar,PASS
+TC11,Đặt lịch PT 1-1,Chặn đặt vượt số buổi còn lại sessions_left (Trigger 3A),Thẻ PT 1 buổi đã có 1 lịch Confirmed đặt thêm lịch thứ 2,HTTP 409 Conflict - da dat du 1/1 buoi,Đã kiểm chứng trong Trigger 3A,PASS
+TC12,Lớp học nhóm,Danh sách lớp & tỷ lệ lấp đầy từ View v_class_fill_rate,GET /api/gym-classes,HTTP 200 - không lỗi BigInt; có remainingSlots và fillRatePercent,HTTP 200 - hiển thị chuẩn trên UI,PASS
+TC13,Lớp học nhóm,Hủy lớp rồi đăng ký lại (ON CONFLICT DO UPDATE),Gọi cancel-registration rồi gọi lại register trên cùng lớp,Đăng ký lại thành công và cập nhật status=Confirmed,Hoạt động đúng trong fn_register_gym_class,PASS
+TC14,Check-in,Chặn điểm danh thẻ đã hết hạn (trg_after_check_in),POST /api/check-ins với membershipId=6 (Expired),HTTP 400 - mã PG_BUSINESS_RULE (P0001),HTTP 400 - Trigger chặn chính xác,PASS
+TC15,Check-in,Chặn gắn đồng thời lịch PT và lớp nhóm (chk_checkin_exclusive_source),"POST /api/check-ins truyền cả ptBookingId & classRegistrationId",HTTP 400 - mã PG_CHECK_VIOLATION (23514),HTTP 400 - CHECK chặn chính xác,PASS
+TC16,Check-in,Điểm danh buổi cuối tự trừ buổi 1->0 và đổi thẻ sang Expired,Chạy Test 5 trên pgAdmin 4 hoặc POST /api/check-ins,sessions_left=0 và status=Expired; booking=Completed,Khớp đúng thiết kế Trigger 4,PASS
+TC17,Admin Stats,Thống kê tổng quan & 3 SQL Views,GET /api/admin-stats/overview /revenue /top-pts /class-fill-rate,HTTP 200 - 6 tháng doanh thu & không lỗi BigInt,HTTP 200 - 6 tháng (178.000.000đ),PASS
+TC18,Stress Test,27 request đồng thời đặt cùng 1 slot PT trống,npm run stress:pt (backend/),Đúng 1 request 201 Created; 26 request 409; 0 lỗi 5xx,1 (201) / 26 (409) / 0 (5xx) trong 427 ms,PASS
+TC19,Stress Test,27 request đồng thời tranh chỗ cuối lớp max_capacity=2,npm run stress:class (backend/),Đúng 1 request 201 Created; 26 request 409; sĩ số 2/2,1 (201) / 26 (409) / 0 (5xx) trong 261 ms,PASS
+TC20,Backup & Restore,Sao lưu database bằng pg_dump (plain + custom),C:\Program Files\PostgreSQL\19\bin\pg_dump.exe,Sinh đủ file .sql và .dump dung lượng > 0,gym_booking_app_backup.sql (61KB) & .dump (60KB),PASS

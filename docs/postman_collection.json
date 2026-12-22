@@ -1,0 +1,452 @@
+{
+  "info": {
+    "_postman_id": "a7f3e9b1-4b2c-4d8e-9a11-gymbookingutt11",
+    "name": "Gym Booking System API (UTT - Nhóm 11)",
+    "description": "Bộ API đầy đủ cho Đồ án Cơ sở dữ liệu — Hệ thống Quản lý & Đặt lịch Phòng Gym (PostgreSQL 19 + Prisma v6 + ExpressJS). Mật khẩu chung cho các tài khoản seed: Password123!.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000/api", "type": "string" },
+    { "key": "token", "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "0. System",
+      "item": [
+        {
+          "name": "Health Check (DB Connected)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/health"
+          }
+        }
+      ]
+    },
+    {
+      "name": "1. Auth & Users",
+      "item": [
+        {
+          "name": "Login (Admin - tự lưu token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json && json.data && json.data.token) {",
+                  "  pm.collectionVariables.set('token', json.data.token);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@gymutt.vn\",\n  \"password\": \"Password123!\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Login (Member Bảo - tự lưu token)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json && json.data && json.data.token) {",
+                  "  pm.collectionVariables.set('token', json.data.token);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"bao.member@gmail.com\",\n  \"password\": \"Password123!\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "Register Member mới",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const json = pm.response.json();",
+                  "if (json && json.data && json.data.token) {",
+                  "  pm.collectionVariables.set('token', json.data.token);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Nguyễn Văn Demo\",\n  \"email\": \"demo.postman@gmail.com\",\n  \"phone\": \"0909999001\",\n  \"password\": \"Password123!\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/register"
+          }
+        },
+        {
+          "name": "Get Me",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/auth/me"
+          }
+        },
+        {
+          "name": "List Active PTs",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/auth/pts"
+          }
+        },
+        {
+          "name": "List Users (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/auth/users"
+          }
+        },
+        {
+          "name": "Create User (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"HLV Test Mới\",\n  \"email\": \"pt.test@gymutt.vn\",\n  \"phone\": \"0908888777\",\n  \"password\": \"Password123!\",\n  \"role\": \"PT\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/users"
+          }
+        },
+        {
+          "name": "Create PT Profile — Test lỗi Trigger trg_validate_pt_role (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"userId\": 6,\n  \"specialty\": \"Boxing\",\n  \"experienceYears\": 2,\n  \"bio\": \"Thử gán hồ sơ PT cho user có role Member -> kỳ vọng 400 P0001\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/pt-profiles"
+          }
+        },
+        {
+          "name": "Update PT Profile (Admin)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"experienceYears\": 6,\n  \"isActive\": true\n}"
+            },
+            "url": "{{baseUrl}}/auth/pt-profiles/1"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Packages & Memberships",
+      "item": [
+        {
+          "name": "List Packages",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/packages-memberships/packages"
+          }
+        },
+        {
+          "name": "Create Package (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Gym Tự Do 6 Tháng\",\n  \"packageType\": \"Monthly\",\n  \"durationDays\": 180,\n  \"totalSessions\": null,\n  \"price\": 2800000\n}"
+            },
+            "url": "{{baseUrl}}/packages-memberships/packages"
+          }
+        },
+        {
+          "name": "Update Package (Admin)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isActive\": true\n}"
+            },
+            "url": "{{baseUrl}}/packages-memberships/packages/1"
+          }
+        },
+        {
+          "name": "Purchase Membership (ACID + Trigger tự tính hạn)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"packageId\": 3,\n  \"paymentMethod\": \"BankTransfer\"\n}"
+            },
+            "url": "{{baseUrl}}/packages-memberships/purchase"
+          }
+        },
+        {
+          "name": "My Memberships (View v_memberships_effective_status)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/packages-memberships/my-memberships"
+          }
+        },
+        {
+          "name": "List Payments",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/packages-memberships/payments"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. PT Bookings (1-1)",
+      "item": [
+        {
+          "name": "List PT Bookings",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/pt-bookings"
+          }
+        },
+        {
+          "name": "Get PT #1 Busy Schedule (FullCalendar)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/pt-bookings/pt/1/schedule"
+          }
+        },
+        {
+          "name": "Create PT Booking (FOR UPDATE + Exclusion 23P01)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"membershipId\": 2,\n  \"ptId\": 1,\n  \"startTime\": \"2027-01-05T14:00:00+07:00\",\n  \"endTime\": \"2027-01-05T15:00:00+07:00\"\n}"
+            },
+            "url": "{{baseUrl}}/pt-bookings"
+          }
+        },
+        {
+          "name": "Cancel PT Booking",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/pt-bookings/1/cancel"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Gym Classes",
+      "item": [
+        {
+          "name": "List Gym Classes (View v_class_fill_rate)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/gym-classes"
+          }
+        },
+        {
+          "name": "My Class Registrations",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/gym-classes/my-registrations"
+          }
+        },
+        {
+          "name": "Get Gym Class #2 Detail",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/gym-classes/2"
+          }
+        },
+        {
+          "name": "Create Gym Class (Admin)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"className\": \"Yoga Cuối Tuần\",\n  \"instructorId\": 2,\n  \"maxCapacity\": 15,\n  \"startTime\": \"2027-01-08T09:00:00+07:00\",\n  \"endTime\": \"2027-01-08T10:00:00+07:00\"\n}"
+            },
+            "url": "{{baseUrl}}/gym-classes"
+          }
+        },
+        {
+          "name": "Register Gym Class #2 (fn_register_gym_class)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"membershipId\": 1\n}"
+            },
+            "url": "{{baseUrl}}/gym-classes/2/register"
+          }
+        },
+        {
+          "name": "Cancel Class Registration #2",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"membershipId\": 1\n}"
+            },
+            "url": "{{baseUrl}}/gym-classes/2/cancel-registration"
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Check-ins",
+      "item": [
+        {
+          "name": "List Check-ins",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/check-ins"
+          }
+        },
+        {
+          "name": "Eligible Check-in Options (PT/Admin)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/check-ins/eligible-options"
+          }
+        },
+        {
+          "name": "Create Check-in (Trigger trg_after_check_in)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"membershipId\": 1,\n  \"ptBookingId\": null,\n  \"classRegistrationId\": null\n}"
+            },
+            "url": "{{baseUrl}}/check-ins"
+          }
+        },
+        {
+          "name": "Check-out",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/check-ins/5/check-out"
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Admin Stats",
+      "item": [
+        {
+          "name": "Overview KPIs",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/admin-stats/overview"
+          }
+        },
+        {
+          "name": "Monthly Revenue (v_monthly_revenue)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/admin-stats/revenue"
+          }
+        },
+        {
+          "name": "Top PTs (v_top_pts)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/admin-stats/top-pts"
+          }
+        },
+        {
+          "name": "Class Fill Rate (v_class_fill_rate)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/admin-stats/class-fill-rate"
+          }
+        }
+      ]
+    }
+  ]
+}

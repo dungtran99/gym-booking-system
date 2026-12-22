@@ -1,19 +1,19 @@
 -- ============================================================================
--- DO AN CO SO DU LIEU: HE THONG QUAN LY VA DAT LICH PHONG GYM
--- He QTCSDL : PostgreSQL (Khuyen nghi PG 15 - 19)
--- Chuan hoa : 9 bang dat chuan 3NF
--- File 01   : Khoi tao Schema, Constraints, Triggers, Indexes, Views & Seed Data
+-- ĐỒ ÁN CƠ SỞ DỮ LIỆU: HỆ THỐNG QUẢN LÝ VÀ ĐẶT LỊCH PHÒNG GYM
+-- Hệ QTCSDL : PostgreSQL
+-- Chuẩn hóa : 9 bảng (chuẩn 3NF)
+-- File 01   : Khởi tạo Schema, Constraints, Triggers, Indexes, Views & Seed Data
 -- ============================================================================
--- HUONG DAN CHAY TREN PGADMIN 4:
---   1. Tao database moi ten `gym_booking_db` (chuot phai Databases -> Create -> Database)
---   2. Chuot phai vao `gym_booking_db` -> chon Query Tool
---   3. Mo file nay (Open File) va nhan F5 (Execute)
+-- HƯỚNG DẪN CHẠY TRÊN PGADMIN 4:
+--   1. Tạo database mới tên `gym_booking_db`
+--   2. Chuột phải vào `gym_booking_db` -> chọn Query Tool
+--   3. Mở file này và nhấn F5
 -- ============================================================================
 
--- Kich hoat extension ho tro Exclusion Constraint ket hop INT (=) va tstzrange (&&)
+-- Kích hoạt extension hỗ trợ Exclusion Constraint kết hợp INT (=) và tstzrange (&&)
 CREATE EXTENSION IF NOT EXISTS btree_gist;
 
--- Don dep du lieu cu neu chay lai script nhieu lan
+-- Dọn dẹp dữ liệu cũ nếu chạy lại script nhiều lần
 DROP VIEW IF EXISTS v_class_fill_rate CASCADE;
 DROP VIEW IF EXISTS v_top_pts CASCADE;
 DROP VIEW IF EXISTS v_monthly_revenue CASCADE;
@@ -32,10 +32,10 @@ DROP TABLE IF EXISTS pt_profiles CASCADE;
 DROP TABLE IF EXISTS users CASCADE;
 
 -- ============================================================================
--- PHAN 1: TAO 9 BANG CHUAN 3NF & CAC RANG BUOC (PK, FK, UNIQUE, CHECK, EXCLUDE)
+-- PHAN 1: TẠO 9 BẢNG CHUẨN 3NF & CÁC RÀNG BUỘC (PK, FK, UNIQUE, CHECK, EXCLUDE)
 -- ============================================================================
 
--- 1. Bang users: Quan ly tai khoan va phan quyen 3 cap
+-- 1. Bảng users: Quản lý tài khoản và phân quyền 3 cấp
 CREATE TABLE users (
     id              SERIAL PRIMARY KEY,
     full_name       VARCHAR(100) NOT NULL,
@@ -46,7 +46,7 @@ CREATE TABLE users (
     created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- 2. Bang pt_profiles: Ho so chuyen mon Huan luyen vien (1-1 voi users)
+-- 2. Bảng pt_profiles: Hồ sơ chuyên môn Huấn luyện viên (1-1 với users)
 CREATE TABLE pt_profiles (
     id                  SERIAL PRIMARY KEY,
     user_id             INT NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
@@ -56,7 +56,7 @@ CREATE TABLE pt_profiles (
     is_active           BOOLEAN NOT NULL DEFAULT TRUE
 );
 
--- 3. Bang packages: Danh muc goi tap & bang gia niem yet
+-- 3. Bảng packages: Danh mục gói tập & bảng giá niêm yết
 CREATE TABLE packages (
     id              SERIAL PRIMARY KEY,
     name            VARCHAR(100) NOT NULL UNIQUE,
@@ -71,7 +71,7 @@ CREATE TABLE packages (
     )
 );
 
--- 4. Bang memberships: The hoi vien / Goi tap thuc te da mua
+-- 4. Bảng memberships: Thẻ hội viên / Gói tập thực tế đã mua
 CREATE TABLE memberships (
     id              SERIAL PRIMARY KEY,
     user_id         INT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
@@ -85,7 +85,7 @@ CREATE TABLE memberships (
     CONSTRAINT chk_memberships_dates CHECK (end_date >= start_date)
 );
 
--- 5. Bang payments: Lich su giao dich thanh toan (luu snapshot gia thuc thu)
+-- 5. Bảng payments: Lịch sử giao dịch thanh toán (lưu snapshot giá thực thụ tại thời điểm thanh toán)
 CREATE TABLE payments (
     id              SERIAL PRIMARY KEY,
     membership_id   INT NOT NULL REFERENCES memberships(id) ON DELETE RESTRICT,
@@ -97,7 +97,7 @@ CREATE TABLE payments (
     paid_at         TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- 6. Bang gym_classes: Lich cac lop hoc nhom (Yoga, Zumba, HIIT...)
+-- 6. Bảng gym_classes: Lịch các lớp học nhóm (Yoga, Zumba, HIIT...)
 CREATE TABLE gym_classes (
     id              SERIAL PRIMARY KEY,
     class_name      VARCHAR(100) NOT NULL,
@@ -108,8 +108,8 @@ CREATE TABLE gym_classes (
     status          VARCHAR(20) NOT NULL DEFAULT 'Scheduled'
                     CHECK (status IN ('Scheduled', 'Completed', 'Cancelled')),
     CONSTRAINT chk_gym_classes_time CHECK (end_time > start_time),
-    -- Exclusion Constraint: Chan 1 PT bi xep day 2 lop nhom trung gio
-    -- Khoang nua mo '[)' cho phep ca 08:00-09:00 va 09:00-10:00 lien ke khong bi bao trung
+    -- Exclusion Constraint: Chặn 1 PT bị xếp dạy 2 lớp nhóm trùng giờ
+    -- Khoảng nửa mở '[)' cho phép cả 08:00-09:00 và 09:00-10:00 liền kề không bị báo trùng giờ
     CONSTRAINT no_overlapping_instructor_classes
         EXCLUDE USING gist (
             instructor_id WITH =,
@@ -118,7 +118,7 @@ CREATE TABLE gym_classes (
         WHERE (status = 'Scheduled')
 );
 
--- 7. Bang class_registrations: Dang ky lop hoc nhom
+-- 7. Bảng class_registrations: Đăng ký lớp học nhóm
 CREATE TABLE class_registrations (
     id              SERIAL PRIMARY KEY,
     class_id        INT NOT NULL REFERENCES gym_classes(id) ON DELETE CASCADE,
@@ -129,7 +129,7 @@ CREATE TABLE class_registrations (
     CONSTRAINT uq_class_membership UNIQUE (class_id, membership_id)
 );
 
--- 8. Bang pt_bookings: Dat lich tap 1-1 voi PT
+-- 8. Bảng pt_bookings: Đặt lịch tập 1-1 với PT
 CREATE TABLE pt_bookings (
     id              SERIAL PRIMARY KEY,
     membership_id   INT NOT NULL REFERENCES memberships(id) ON DELETE RESTRICT,
@@ -149,7 +149,7 @@ CREATE TABLE pt_bookings (
         WHERE (status IN ('Pending', 'Confirmed'))
 );
 
--- 9. Bang check_ins: Lich su diem danh Check-in / Check-out
+-- 9. Bảng check_ins: Lịch sử điểm danh Check-in / Check-out
 CREATE TABLE check_ins (
     id                      SERIAL PRIMARY KEY,
     membership_id           INT NOT NULL REFERENCES memberships(id) ON DELETE RESTRICT,
@@ -165,10 +165,10 @@ CREATE TABLE check_ins (
 );
 
 -- ============================================================================
--- PHAN 2: CAC TRIGGER DAM BAO TOAN VEN LIEN BANG & TU DONG HOA NGHIEP VU
+-- PHẦN 2: CÁC TRIGGER ĐẢM BẢO TOÀN VẸN LIÊN BẢNG & TỰ ĐỘNG HÓA NGHIỆP VỤ
 -- ============================================================================
 
--- Trigger 1: Chi tai khoan co role = 'PT' moi duoc tao ho so trong pt_profiles
+-- Trigger 1: Chỉ tài khoản có role = 'PT' mới được tạo hồ sơ trong pt_profiles
 CREATE OR REPLACE FUNCTION fn_validate_pt_role()
 RETURNS TRIGGER AS $$
 DECLARE
@@ -188,7 +188,7 @@ BEFORE INSERT OR UPDATE OF user_id ON pt_profiles
 FOR EACH ROW
 EXECUTE FUNCTION fn_validate_pt_role();
 
--- Trigger 2: Tu dong tinh end_date & khoi tao sessions_left tu packages khi tao the
+-- Trigger 2: Tự động tính end_date & khởi tạo sessions_left từ packages khi tạo thẻ
 CREATE OR REPLACE FUNCTION fn_init_membership_from_package()
 RETURNS TRIGGER AS $$
 DECLARE
@@ -213,12 +213,12 @@ BEGIN
         NEW.start_date := CURRENT_DATE;
     END IF;
 
-    -- Neu khong truyen end_date, tu dong cong so ngay hieu luc cua goi
+    -- Nếu không truyền end_date, tự động cộng số ngày hiệu lực của gói
     IF NEW.end_date IS NULL THEN
         NEW.end_date := NEW.start_date + v_duration_days;
     END IF;
 
-    -- Neu khong truyen sessions_left, lay mac dinh theo tong so buoi cua goi
+    -- Nếu không truyền sessions_left, lấy mặc định theo tổng số buổi của gói
     IF NEW.sessions_left IS NULL THEN
         NEW.sessions_left := v_total_sessions;
     END IF;
@@ -232,8 +232,8 @@ BEFORE INSERT ON memberships
 FOR EACH ROW
 EXECUTE FUNCTION fn_init_membership_from_package();
 
--- Trigger 3A: Chan trung lich cheo khi dat pt_bookings (PT dang dung lop gym_classes)
--- Dong thoi kiem tra the hoi vien con hieu luc & khoa dong PT de chong Race Condition
+-- Trigger 3A: Chặn trùng lịch chéo khi đặt pt_bookings (PT đang đứng lớp gym_classes)
+-- Đồng thời kiểm tra thẻ hội viên còn hiệu lực & khóa dòng PT để chống Race Condition
 CREATE OR REPLACE FUNCTION fn_check_pt_booking_rules()
 RETURNS TRIGGER AS $$
 DECLARE
@@ -247,12 +247,12 @@ DECLARE
     v_booked_count   INT;
     v_has_class      BOOLEAN;
 BEGIN
-    -- Chi kiem tra khi lich o trang thai Pending hoac Confirmed
+    -- Chỉ kiểm tra khi lịch ở trạng thái Pending hoặc Confirmed
     IF NEW.status NOT IN ('Pending', 'Confirmed') THEN
         RETURN NEW;
     END IF;
 
-    -- Khoa dong PT de tuan tu hoa moi thao tac chen vao pt_bookings / gym_classes cua cung PT
+    -- Khóa dòng PT để tuần tự hóa mọi thao tác chèn vào pt_bookings / gym_classes của cùng PT
     SELECT is_active INTO v_pt_active
     FROM pt_profiles
     WHERE id = NEW.pt_id
@@ -262,7 +262,7 @@ BEGIN
         RAISE EXCEPTION 'PT ID % khong ton tai hoac hien da ngung nhan day.', NEW.pt_id;
     END IF;
 
-    -- Khoa dong the hoi vien de kiem tra han the & chong dat vuot so buoi con lai
+    -- Khoá dòng thẻ hội viên để kiểm tra hạn thẻ & chống đặt vượt số buổi còn lại
     SELECT m.status, m.start_date, m.end_date, m.sessions_left, p.package_type
     INTO v_mem_status, v_mem_start_date, v_mem_end_date, v_mem_sessions, v_pkg_type
     FROM memberships m
@@ -314,7 +314,7 @@ BEGIN
         END IF;
     END IF;
 
-    -- Kiem tra cheo sang bang gym_classes
+    -- Kiểm tra chéo sang bảng gym_classes
     SELECT EXISTS (
         SELECT 1
         FROM gym_classes gc
@@ -337,7 +337,7 @@ BEFORE INSERT OR UPDATE OF pt_id, start_time, end_time, status, membership_id ON
 FOR EACH ROW
 EXECUTE FUNCTION fn_check_pt_booking_rules();
 
--- Trigger 3B: Chan trung lich cheo khi xep gym_classes (PT da co lich 1-1 o pt_bookings)
+-- Trigger 3B: Chặn trùng lịch chéo khi xếp gym_classes (PT đã có lịch 1-1 ở pt_bookings)
 CREATE OR REPLACE FUNCTION fn_check_gym_class_cross_overlap()
 RETURNS TRIGGER AS $$
 DECLARE
@@ -348,7 +348,7 @@ BEGIN
         RETURN NEW;
     END IF;
 
-    -- Khoa dong PT dong bo voi Trigger 3A
+    -- Khóa dòng PT đồng bộ với Trigger 3A
     SELECT is_active INTO v_pt_active
     FROM pt_profiles
     WHERE id = NEW.instructor_id
@@ -380,7 +380,7 @@ BEFORE INSERT OR UPDATE OF instructor_id, start_time, end_time, status ON gym_cl
 FOR EACH ROW
 EXECUTE FUNCTION fn_check_gym_class_cross_overlap();
 
--- Trigger 4: Khi Check-in -> Kiem tra the, tru sessions_left, tu chuyen Expired khi ve 0
+-- Trigger 4: Khi Check-in -> Kiểm tra thẻ, trừ sessions_left, tự chuyển Expired khi về 0
 CREATE OR REPLACE FUNCTION fn_after_check_in()
 RETURNS TRIGGER AS $$
 DECLARE
@@ -392,7 +392,7 @@ DECLARE
     v_ref_status    VARCHAR(20);
     v_class_status  VARCHAR(20);
 BEGIN
-    -- Kiem tra nguoi xac nhan diem danh (neu co) phai la PT hoac Admin
+    -- Kiểm tra người xác nhận điểm danh (nếu có) phải là PT hoặc Admin
     IF NEW.verified_by IS NOT NULL THEN
         SELECT role INTO v_verifier_role FROM users WHERE id = NEW.verified_by;
         IF v_verifier_role NOT IN ('PT', 'Admin') THEN
@@ -400,7 +400,7 @@ BEGIN
         END IF;
     END IF;
 
-    -- Dam bao pt_booking_id / class_registration_id thuoc dung the membership_id nay va chua bi huy
+    -- Đảm bảo pt_booking_id / class_registration_id thuộc đúng thẻ membership_id này và chưa bị hủy
     IF NEW.pt_booking_id IS NOT NULL THEN
         SELECT membership_id, status
         INTO v_ref_mem_id, v_ref_status
@@ -438,7 +438,7 @@ BEGIN
         END IF;
     END IF;
 
-    -- Khoa dong the hoi vien de tranh 2 lan quet the cung luc tru sai so buoi
+    -- Khóa dòng thẻ hội viên để tránh 2 lần quẹt thẻ cùng lúc trừ sai số buổi
     SELECT status, end_date, sessions_left
     INTO v_status, v_end_date, v_sessions_left
     FROM memberships
@@ -458,14 +458,14 @@ BEGIN
             RAISE EXCEPTION 'Khong the check-in: The ID % da het so buoi tap.', NEW.membership_id;
         END IF;
 
-        -- Tru 1 buoi tap; neu ve 0 thi tu dong doi trang thai sang Expired
+        -- Trừ 1 buổi tập; nếu về 0 thì tự động đổi trạng thái sang Expired
         UPDATE memberships
         SET sessions_left = sessions_left - 1,
             status = CASE WHEN sessions_left - 1 = 0 THEN 'Expired' ELSE status END
         WHERE id = NEW.membership_id;
     END IF;
 
-    -- Cap nhat trang thai lich hen / lop nhom tuong ung
+    -- Cập nhật trạng thái lịch hẹn / lớp nhóm tương ứng
     IF NEW.pt_booking_id IS NOT NULL THEN
         UPDATE pt_bookings SET status = 'Completed' WHERE id = NEW.pt_booking_id;
     END IF;
@@ -484,38 +484,38 @@ FOR EACH ROW
 EXECUTE FUNCTION fn_after_check_in();
 
 -- ============================================================================
--- PHAN 3: CHIEN LUOC DANH INDEX TOI UU TRUY VAN (COMPOSITE & PARTIAL INDEXES)
--- (Luu y: PK va UNIQUE nhu users.email, users.phone da tu co B-Tree Index)
+-- PHẦN 3: CHIẾN LƯỢC ĐÁNH INDEX TỐI ƯU TRUY VẤN (COMPOSITE & PARTIAL INDEXES)
+-- (Lưu ý: PK và UNIQUE như users.email, users.phone đã tự có B-Tree Index)
 -- ============================================================================
 
--- 1. Tang toc kiem tra the tap con hieu luc theo hoi vien
+-- 1. Tăng tốc kiểm tra thẻ tập còn hiệu lực theo hội viên
 CREATE INDEX idx_memberships_user_status
     ON memberships (user_id, status);
 
--- 2. Partial Index: Chi danh chi muc cac lich PT dang hieu luc de tang toc load Calendar
+-- 2. Partial Index: Chỉ đánh chỉ mục các lịch PT đang hiệu lực để tăng tốc load Calendar
 CREATE INDEX idx_pt_bookings_pt_time_active
     ON pt_bookings (pt_id, start_time, end_time)
     WHERE status IN ('Pending', 'Confirmed');
 
--- 3. Composite Index: Toi uu COUNT(*) kiem tra suc chua & tinh ty le lap day lop
+-- 3. Composite Index: Tối ưu COUNT(*) kiểm tra sức chứa & tính tỷ lệ lấp đầy lớp
 CREATE INDEX idx_class_registrations_class_status
     ON class_registrations (class_id, status);
 
--- 4. Partial Index: Tang toc tai danh sach lop hoc nhom sap dien ra
+-- 4. Partial Index: Tăng tốc tải danh sách lớp học nhóm sắp diễn ra
 CREATE INDEX idx_gym_classes_start_time_scheduled
     ON gym_classes (start_time)
     WHERE status = 'Scheduled';
 
--- 5. Partial Index: Toi uu GROUP BY thong ke doanh thu cho hoa don da thanh toan
+-- 5. Partial Index: Tối ưu GROUP BY thống kê doanh thu cho hóa đơn đã thanh toán
 CREATE INDEX idx_payments_paid_at_paid
     ON payments (paid_at)
     WHERE status = 'Paid';
 
 -- ============================================================================
--- PHAN 4: STORED FUNCTIONS XU LY DONG THOI (PESSIMISTIC LOCKING)
+-- PHẦN 4: STORED FUNCTIONS XỬ LÝ ĐỒNG THỜI (PESSIMISTIC LOCKING)
 -- ============================================================================
 
--- Function 1: Dang ky lop hoc nhom co khoa dong (FOR UPDATE) chong vuot max_capacity
+-- Function 1: Đăng ký lớp học nhóm có khóa đóng (FOR UPDATE) chống vượt max_capacity
 CREATE OR REPLACE FUNCTION fn_register_gym_class(
     p_class_id      INT,
     p_membership_id INT
@@ -533,7 +533,7 @@ DECLARE
     v_mem_sessions   INT;
     v_new_reg_id     INT;
 BEGIN
-    -- BUOC 1: Khoa doc quyen dong lop hoc de moi request cung lop phai xep hang cho
+    -- BƯỚC 1: Khóa độc quyền đóng lớp học để mọi request cùng lớp phải xếp hàng chờ
     SELECT max_capacity, start_time, status
     INTO v_max_capacity, v_class_start, v_class_status
     FROM gym_classes
@@ -548,7 +548,7 @@ BEGIN
         RAISE EXCEPTION 'Lop hoc ID % khong mo dang ky (trang thai: %).', p_class_id, v_class_status;
     END IF;
 
-    -- BUOC 2: Kiem tra the hoi vien con hieu luc
+    -- BƯỚC 2: Kiểm tra thẻ hội viên còn hiệu lực
     SELECT status, start_date, end_date, sessions_left
     INTO v_mem_status, v_mem_start_date, v_mem_end_date, v_mem_sessions
     FROM memberships
@@ -564,7 +564,7 @@ BEGIN
         RAISE EXCEPTION 'The hoi vien ID % da het so buoi tap.', p_membership_id;
     END IF;
 
-    -- BUOC 3: Dem so hoc vien da giu cho trong trang thai da khoa
+    -- BƯỚC 3: Đếm số học viên đã giữ chỗ trong trạng thái đã khóa
     SELECT COUNT(*) INTO v_current_count
     FROM class_registrations
     WHERE class_id = p_class_id
@@ -574,7 +574,7 @@ BEGIN
         RAISE EXCEPTION 'Lop hoc ID % da day (%/% cho).', p_class_id, v_current_count, v_max_capacity;
     END IF;
 
-    -- BUOC 4: Ghi nhan dang ky (ho tro dang ky lai neu truoc do da Cancelled)
+    -- BƯỚC 4: Ghi nhận đăng ký (hỗ trợ đăng ký lại nếu trước đó đã Cancelled)
     INSERT INTO class_registrations (class_id, membership_id, status)
     VALUES (p_class_id, p_membership_id, 'Confirmed')
     ON CONFLICT (class_id, membership_id) DO UPDATE
@@ -592,10 +592,10 @@ END;
 $$ LANGUAGE plpgsql;
 
 -- ============================================================================
--- PHAN 5: SQL VIEWS PHUC VU KIEM SOAT HAN THE & BAO CAO THONG KE ADMIN
+-- PHAN 5: SQL VIEWS PHỤC VỤ KIỂM SOÁT HẠN THẺ & BÁO CÁO THỐNG KÊ ADMIN
 -- ============================================================================
 
--- View 1: Kiem soat trang thai hieu luc thuc te cua the theo ngay hien tai
+-- View 1: Kiểm soát trạng thái hiệu lực thực tế của thẻ theo ngày hiện tại
 CREATE OR REPLACE VIEW v_memberships_effective_status AS
 SELECT
     m.id AS membership_id,
@@ -616,7 +616,7 @@ FROM memberships m
 JOIN users u ON u.id = m.user_id
 JOIN packages p ON p.id = m.package_id;
 
--- View 2: Thong ke doanh thu theo thang va phuong thuc thanh toan
+-- View 2: Thống kê doanh thu theo tháng và phương thức thanh toán
 CREATE OR REPLACE VIEW v_monthly_revenue AS
 SELECT
     TO_CHAR(DATE_TRUNC('month', paid_at AT TIME ZONE 'Asia/Ho_Chi_Minh'), 'YYYY-MM') AS revenue_month,
@@ -662,7 +662,7 @@ LEFT JOIN pt_1on1_stats b ON b.pt_id = pp.id
 LEFT JOIN class_stats c ON c.pt_id = pp.id
 ORDER BY total_teaching_sessions DESC, pp.experience_years DESC;
 
--- View 4: Ty le lap day cua cac lop hoc nhom
+-- View 4: Tỷ lệ lấp đầy của các lớp học nhóm
 CREATE OR REPLACE VIEW v_class_fill_rate AS
 SELECT
     gc.id AS class_id,
@@ -686,11 +686,11 @@ GROUP BY gc.id, gc.class_name, u.full_name, gc.start_time, gc.end_time, gc.statu
 ORDER BY gc.start_time ASC;
 
 -- ============================================================================
--- PHAN 6: DU LIEU MAU (SEED DATA) DE CHAY THU NGAY
--- (Thoi gian dung CURRENT_DATE de luon hop le bat ky ngay nao chay script)
+-- PHẦN 6: DỮ LIỆU MẪU (SEED DATA)
+-- (Thời gian dùng CURRENT_DATE để luôn hợp lệ bất kỳ ngày nào chạy script)
 -- ============================================================================
 
--- 1. Them nguoi dung: 1 Admin, 2 PT, 4 Member
+-- 1. Thêm người dùng: 1 Admin, 2 PT, 4 Member
 INSERT INTO users (full_name, email, password_hash, phone, role) VALUES
 ('Trần Văn Dũng',    'admin@gymutt.vn',    '$2b$10$demoHashAdmin001',  '0901000001', 'Admin'),
 ('Nguyễn Minh Khôi', 'pt.khoi@gymutt.vn',  '$2b$10$demoHashPT001',     '0901000002', 'PT'),
@@ -700,25 +700,25 @@ INSERT INTO users (full_name, email, password_hash, phone, role) VALUES
 ('Đỗ Gia Huy',       'huy.member@gmail.com', '$2b$10$demoHashMem003',  '0902000003', 'Member'),
 ('Hoàng Hải Yến',    'yen.member@gmail.com', '$2b$10$demoHashMem004',  '0902000004', 'Member');
 
--- 2. Ho so PT (user_id 2 va 3 co role = 'PT')
+-- 2. Hồ sơ PT (user_id 2 và 3 có role = 'PT')
 INSERT INTO pt_profiles (user_id, specialty, experience_years, bio) VALUES
 (2, 'Gym & Tăng cơ giảm mỡ', 5, 'Chứng chỉ NASM, chuyên huấn luyện sức mạnh và hình thể.'),
 (3, 'Yoga & Pilates',        4, 'Chuyên Yoga trị liệu cột sống và lớp học nhóm năng lượng.');
 
--- 3. Danh muc goi tap
+-- 3. Danh mục gói tập
 INSERT INTO packages (name, package_type, duration_days, total_sessions, price) VALUES
 ('Gym Tự Do 1 Tháng',       'Monthly',  30, NULL,  600000.00),
 ('Gói Tập Nhóm 2 Buổi Test','Session',  15,    2,  250000.00),
 ('Gói PT 1-1 (12 Buổi)',    'PT_1on1',  60,   12, 4800000.00),
 ('Gói PT 1-1 (1 Buổi Test)','PT_1on1',  30,    1,  450000.00);
 
--- 4. The hoi vien (Luu y: khong can truyen end_date & sessions_left -> Trigger tu tinh!)
--- id=1: Pham Quoc Bao mua Goi Gym 1 Thang (Active)
--- id=2: Pham Quoc Bao mua them Goi PT 1-1 12 Buoi (Active)
--- id=3: Vu Ngoc Anh mua Goi Tap Nhom 2 Buoi (Active)
--- id=4: Do Gia Huy mua Goi PT 1-1 1 Buoi Test (Active - dung de test tru buoi ve 0 -> Expired)
--- id=5: Do Gia Huy mua Goi Gym 1 Thang (Active)
--- id=6: Hoang Hai Yen co the da het han tu 10 ngay truoc (Expired)
+-- 4. Thẻ hội viên (Lưu ý: không cần truyền end_date & sessions_left -> Trigger tự tính)
+-- id=1: Phạm Quốc Bảo mua Gói Gym 1 Tháng (Active)
+-- id=2: Phạm Quốc Bảo mua thêm Gói PT 1-1 12 Buổi (Active)
+-- id=3: Vũ Ngọc Anh mua Gói Tập Nhóm 2 Buổi (Active)
+-- id=4: Đỗ Gia Huy mua Gói PT 1-1 1 Buổi Test (Active - dùng để test trừ buổi về 0 -> Expired)
+-- id=5: Đỗ Gia Huy mua Gói Gym 1 Tháng (Active)
+-- id=6: Hoàng Hải Yến có thẻ đã hết hạn từ 10 ngày trước (Expired)
 INSERT INTO memberships (user_id, package_id, start_date, status) VALUES
 (4, 1, CURRENT_DATE,      'Active'),
 (4, 3, CURRENT_DATE,      'Active'),
@@ -727,7 +727,7 @@ INSERT INTO memberships (user_id, package_id, start_date, status) VALUES
 (6, 1, CURRENT_DATE,      'Active'),
 (7, 1, CURRENT_DATE - 40, 'Expired');
 
--- 5. Giao dich thanh toan (snapshot gia tai thoi diem mua)
+-- 5. Giao dịch thanh toán (snapshot giá tại thời điểm mua)
 INSERT INTO payments (membership_id, amount, payment_method, status, paid_at) VALUES
 (1,  600000.00, 'BankTransfer', 'Paid', NOW() - INTERVAL '2 days'),
 (2, 4800000.00, 'Card',         'Paid', NOW() - INTERVAL '2 days'),
@@ -736,9 +736,9 @@ INSERT INTO payments (membership_id, amount, payment_method, status, paid_at) VA
 (5,  600000.00, 'BankTransfer', 'Paid', NOW() - INTERVAL '1 day'),
 (6,  600000.00, 'Cash',         'Paid', NOW() - INTERVAL '40 days');
 
--- 6. Lop hoc nhom (ngay mai)
--- Lop 1: PT Khoi (id=1) day HIIT 07:00 - 08:00 ngay mai, max 10 nguoi
--- Lop 2: PT Ha   (id=2) day Yoga 18:00 - 19:00 ngay mai, max 2 nguoi (co tinh de nho de de test day cho!)
+-- 6. Lớp học nhóm (ngày mai)
+-- Lop 1: PT Khôi (id=1) dạy HIIT 07:00 - 08:00 ngày mai, max 10 người
+-- Lop 2: PT Hà   (id=2) dạy Yoga 18:00 - 19:00 ngày mai, max 2 người (test đầy chỗ)
 INSERT INTO gym_classes (class_name, instructor_id, max_capacity, start_time, end_time) VALUES
 ('HIIT Đốt Mỡ Sáng', 1, 10,
     ((CURRENT_DATE + 1) + TIME '07:00') AT TIME ZONE 'Asia/Ho_Chi_Minh',
@@ -747,14 +747,14 @@ INSERT INTO gym_classes (class_name, instructor_id, max_capacity, start_time, en
     ((CURRENT_DATE + 1) + TIME '18:00') AT TIME ZONE 'Asia/Ho_Chi_Minh',
     ((CURRENT_DATE + 1) + TIME '19:00') AT TIME ZONE 'Asia/Ho_Chi_Minh');
 
--- 7. Dang ky lop hoc nhom (dung dung function co FOR UPDATE)
--- Lop Yoga (id=2, max_capacity=2) da co 1 nguoi dang ky -> chi con DUNG 1 cho cuoi cung!
-SELECT fn_register_gym_class(1, 1); -- Pham Quoc Bao dang ky HIIT
-SELECT fn_register_gym_class(2, 3); -- Vu Ngoc Anh dang ky Yoga (1/2 cho)
+-- 7. Đăng ký lớp học nhóm (dùng function có FOR UPDATE)
+-- Lớp Yoga (id=2, max_capacity=2) đã có 1 người đăng ký -> chỉ còn 1 chỗ
+SELECT fn_register_gym_class(1, 1); -- Phạm Quốc Bảo đăng ký HIIT
+SELECT fn_register_gym_class(2, 3); -- Vũ Ngọc Anh đăng ký Yoga (1/2 chỗ)
 
--- 8. Dat lich PT 1-1 (ngay mai)
--- PT Khoi (id=1): Day HIIT 07:00-08:00, nhan lich PT lien ke 08:00-09:00 (hop le nho khoang nua mo '[)')
--- PT Ha   (id=2): Nhan lich PT 16:00-17:00
+-- 8. Đặt lịch PT 1-1 (ngày mai)
+-- PT Khôi (id=1): Dạy HIIT 07:00-08:00, nhận lịch PT liền kề 08:00-09:00
+-- PT Hà   (id=2): Nhận lịch PT 16:00-17:00
 INSERT INTO pt_bookings (membership_id, pt_id, start_time, end_time, status) VALUES
 (2, 1,
     ((CURRENT_DATE + 1) + TIME '08:00') AT TIME ZONE 'Asia/Ho_Chi_Minh',
@@ -765,10 +765,10 @@ INSERT INTO pt_bookings (membership_id, pt_id, start_time, end_time, status) VAL
     ((CURRENT_DATE + 1) + TIME '17:00') AT TIME ZONE 'Asia/Ho_Chi_Minh',
     'Confirmed');
 
--- 9. Check-in mau: Vu Ngoc Anh (the id=3, 2 buoi) tap tu do 1 buoi -> Trigger tu tru con 1 buoi
+-- 9. Check-in mẫu: Vũ Ngọc Anh (the id=3, 2 buoi) tập tự do 1 buổi -> Trigger tự trừ còn 1 buổi
 INSERT INTO check_ins (membership_id, verified_by, check_in_time, check_out_time)
 VALUES (3, 3, NOW() - INTERVAL '2 hours', NOW() - INTERVAL '1 hour');
 
 -- ============================================================================
--- HOAN TAT KHOI TAO! Chay file 02_gym_booking_test_and_demo.sql de kiem thu.
+-- HOÀN TẤT KHỞI TẠO! Chạy file 02_gym_booking_test_and_demo.sql để kiểm thử.
 -- ============================================================================
