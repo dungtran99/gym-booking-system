@@ -12,7 +12,7 @@
 | :--- | :--- | :--- |
 | **Database (Trọng tâm)** | **PostgreSQL 19** (`btree_gist`) | 9 bảng chuẩn **3NF** (`snake_case`), 2 **Exclusion Constraints** (`tstzrange` nửa mở `[)`), 5 **Triggers**, 1 **Stored Function** (`FOR UPDATE`), 3 **Partial** & 2 **Composite Indexes**, 4 **SQL Views**. |
 | **Backend** | **Node.js + ExpressJS v4 + TypeScript** | **Prisma ORM v6** (`^6.19.3`) kết hợp **Raw SQL** (`$queryRaw`, `$transaction`), xác thực **JWT + Bcrypt**, validate **Zod**, RBAC 3 cấp (`Admin`, `PT`, `Member`), map chuẩn SQLSTATE PostgreSQL (`23P01`, `23505`, `P0001`, `23514`, `23503`). |
-| **Frontend** | **ReactJS (Vite) + TypeScript + TailwindCSS v4** | **FullCalendar v7** (lịch đặt PT 1-1), **Recharts** (biểu đồ thống kê Admin), Axios Bearer JWT, RBAC `ProtectedRoute`, ánh xạ nhãn tiếng Việt dùng chung (`src/utils/labels.ts`). |
+| **Frontend** | **ReactJS (Vite) + TypeScript + TailwindCSS v4** | **FullCalendar v7** (lịch đặt PT 1-1), **Recharts** (biểu đồ thống kê Admin), **VietQR offline** (`qrcode`), Axios Bearer JWT, RBAC `ProtectedRoute`, ánh xạ nhãn tiếng Việt dùng chung (`src/utils/labels.ts`). |
 
 ---
 
@@ -22,7 +22,6 @@
 gym-booking-system/
 ├── .gitattributes                         # Chuẩn hóa xuống dòng LF/CRLF và file nhị phân
 ├── .gitignore
-├── PROJECT_CONTEXT.md                     # Tài liệu bộ nhớ kiến trúc & phân công 5 thành viên
 ├── README.md                              # Hướng dẫn cài đặt & sử dụng (file này)
 ├── database/
 │   ├── 01_gym_booking_init.sql            # Khởi tạo 9 bảng 3NF + lõi PG nâng cao + seed mẫu
@@ -45,7 +44,7 @@ gym-booking-system/
 │   └── src/
 │       ├── index.ts                       # Entry point Express (port 5000) + /api/health
 │       ├── config/prisma.ts
-│       ├── utils/app-error.ts
+│       ├── utils/                         # app-error.ts, schedule-sync.ts (chốt lớp quá giờ & trừ buổi no-show)
 │       ├── middlewares/                   # auth.middleware.ts, error.middleware.ts
 │       └── modules/                       # 6 phân hệ hoàn chỉnh (routes/controller/service)
 ├── frontend/
@@ -54,11 +53,11 @@ gym-booking-system/
 │   └── src/
 │       ├── App.tsx & main.tsx & index.css
 │       ├── types/auth.ts
-│       ├── utils/labels.ts                # Ánh xạ tiếng Việt cho 7 nhóm trạng thái/enum
+│       ├── utils/                         # labels.ts (nhãn TV) & vietqr.ts (QR NAPAS 247 offline)
 │       ├── services/api.ts
 │       ├── contexts/AuthContext.tsx
 │       ├── components/                    # MainLayout.tsx, ProtectedRoute.tsx
-│       └── pages/                         # 7 trang hoàn chỉnh (FullCalendar v7 & Recharts)
+│       └── pages/                         # 10 trang hoàn chỉnh (Guest, Trainers, Profile, FullCalendar v7, Recharts)
 ├── stress-test/
 │   ├── README.md
 │   ├── test-pt-double-booking.ts          # 27 req đồng thời đặt 1 slot PT
@@ -99,7 +98,7 @@ cd backend
 Copy-Item .env.example .env
 # Mở backend/.env sửa mật khẩu postgres trong DATABASE_URL và đặt JWT_SECRET
 npm install
-npx prisma migrate dev
+npx prisma migrate deploy
 npm run seed:reset
 npm run dev
 ```
@@ -143,10 +142,10 @@ Tất cả **6/6 phân hệ** đã hoàn thiện cả Backend lẫn Frontend (10
 
 | Phân hệ | Thành viên | Trạng thái | API Endpoints chính |
 | :--- | :--- | :---: | :--- |
-| **Tài khoản & RBAC** (`auth-users`) | Nguyễn Duy Minh | **Hoàn thiện** | `POST /auth/login`, `POST /auth/register`, `GET /auth/me`, `GET /auth/pts`, `GET/POST /auth/users`, `POST /auth/pt-profiles`, `PATCH /auth/pt-profiles/:id` |
-| **Gói tập, Thẻ & Thanh toán** (`packages-memberships`) | Nguyễn Huyền Trang | **Hoàn thiện** | `GET/POST /packages-memberships/packages`, `PATCH /packages/:id`, `POST /purchase`, `GET /my-memberships`, `GET /payments` |
+| **Tài khoản & RBAC** (`auth-users`) | Nguyễn Duy Minh | **Hoàn thiện** | `POST /auth/login`, `POST /auth/register`, `GET/PATCH /auth/me`, `PATCH /auth/change-password`, `PATCH /auth/me/pt-profile`, `GET /auth/pts` (public), `GET/POST /auth/users`, `DELETE /auth/users/:id`, `POST /auth/pt-profiles`, `PATCH /auth/pt-profiles/:id` |
+| **Gói tập, Thẻ & Thanh toán** (`packages-memberships`) | Nguyễn Huyền Trang | **Hoàn thiện** | `GET/POST /packages-memberships/packages`, `PATCH /packages/:id`, `POST /purchase` (tự nối ngày gói tháng + VietQR chờ duyệt), `GET /my-memberships`, `GET /payments`, `PATCH /payments/:id/approve`, `PATCH /payments/:id/reject` |
 | **Đặt lịch PT 1-1** (`pt-bookings`) | Trần Văn Dũng | **Hoàn thiện** | `GET /pt-bookings`, `GET /pt-bookings/pt/:ptId/schedule`, `POST /pt-bookings`, `PATCH /pt-bookings/:id/cancel` |
-| **Lớp học nhóm** (`gym-classes`) | Hoàng Minh Tuyền | **Hoàn thiện** | `GET /gym-classes`, `GET /gym-classes/my-registrations`, `GET /gym-classes/:id`, `POST /gym-classes`, `POST /gym-classes/:id/register`, `PATCH /gym-classes/:id/cancel-registration` |
+| **Lớp học nhóm** (`gym-classes`) | Hoàng Minh Tuyền | **Hoàn thiện** | `GET /gym-classes`, `GET /gym-classes/my-registrations`, `GET /gym-classes/:id`, `POST /gym-classes`, `PATCH /gym-classes/:id/cancel`, `POST /gym-classes/:id/register`, `PATCH /gym-classes/:id/cancel-registration` |
 | **Điểm danh** (`check-ins`) | Nguyễn Duy Minh | **Hoàn thiện** | `GET /check-ins`, `GET /check-ins/eligible-options`, `POST /check-ins`, `PATCH /check-ins/:id/check-out` |
 | **Thống kê Admin** (`admin-stats`) | Đinh Tuấn Tài | **Hoàn thiện** | `GET /admin-stats/overview`, `/revenue`, `/top-pts`, `/class-fill-rate` |
 
